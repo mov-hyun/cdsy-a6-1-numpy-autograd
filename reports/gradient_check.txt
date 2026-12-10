@@ -1,0 +1,17 @@
+Central difference epsilon=1e-05 | tensor L2 relative error < 1e-07
+[PASS] ReLU                 n= 6 worst=(1, 2)   analytic=+6.0000000000e-01 numerical=+6.0000000002e-01 max_abs=1.725e-11 rel_L2=6.684e-12
+[PASS] Sigmoid              n= 6 worst=(1, 1)   analytic=+1.9042187699e-01 numerical=+1.9042187700e-01 max_abs=5.176e-12 rel_L2=1.196e-11
+[PASS] Softmax              n= 6 worst=(1, 2)   analytic=+1.9987159237e-01 numerical=+1.9987159238e-01 max_abs=9.348e-12 rel_L2=8.298e-12
+[PASS] Tanh                 n= 6 worst=(1, 1)   analytic=+2.5938295083e-01 numerical=+2.5938295085e-01 max_abs=2.062e-11 rel_L2=2.186e-11
+[PASS] LeakyReLU            n= 6 worst=(0, 1)   analytic=-4.0000000000e-01 numerical=-4.0000000001e-01 max_abs=1.150e-11 rel_L2=4.957e-12
+[PASS] ELU                  n= 6 worst=(0, 1)   analytic=-4.0000000000e-01 numerical=-3.9999999999e-01 max_abs=1.070e-11 rel_L2=4.322e-12
+[PASS] Dropout.train        n= 6 worst=(1, 0)   analytic=-8.3333333333e-01 numerical=-8.3333333332e-01 max_abs=1.675e-11 rel_L2=4.243e-12
+[PASS] Dropout.eval         n= 6 worst=(0, 1)   analytic=-4.0000000000e-01 numerical=-3.9999999999e-01 max_abs=1.070e-11 rel_L2=2.764e-12
+[PASS] Linear.input         n= 6 worst=(1, 1)   analytic=+1.5661644258e+00 numerical=+1.5661644259e+00 max_abs=8.815e-11 rel_L2=1.683e-11
+[PASS] Linear.weight        n= 6 worst=(1, 0)   analytic=+2.6645352591e-17 numerical=+4.4408920985e-11 max_abs=4.441e-11 rel_L2=6.627e-12
+[PASS] Linear.bias          n= 2 worst=(1,)     analytic=+6.0000000000e-01 numerical=+5.9999999995e-01 max_abs=4.936e-11 rel_L2=2.307e-11
+[PASS] Arithmetic.input     n= 6 worst=(0, 0)   analytic=+3.8400000000e+00 numerical=+3.8400000000e+00 max_abs=2.160e-11 rel_L2=2.637e-12
+[PASS] Arithmetic.broadcast n= 3 worst=(0,)     analytic=+4.7280000000e+00 numerical=+4.7280000018e+00 max_abs=1.752e-09 rel_L2=1.416e-10
+[PASS] CrossEntropy         n= 6 worst=(0, 1)   analytic=-3.6146405953e-01 numerical=-3.6146405952e-01 max_abs=8.772e-12 rel_L2=1.084e-11
+[PASS] Sequential.weight    n= 6 worst=(2, 1)   analytic=-4.1574848035e-02 numerical=-4.1574848042e-02 max_abs=6.785e-12 rel_L2=6.394e-11
+Cases=15 coordinates=83 maximum=1.416e-10
