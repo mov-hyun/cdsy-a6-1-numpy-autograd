@@ -10,45 +10,47 @@
     128,
     10
   ],
-  "batch_size": 128,
-  "learning_rate": 0.001,
+  "batch_size": 32,
+  "learning_rate": 0.002,
   "optimizer": "Adam",
   "initialization": "he",
-  "mean_training_loss": 0.3511848915794834,
+  "mean_training_loss": 0.21511793492595557,
   "training_windows": [
     {
       "first_batch": 1,
-      "last_batch": 117,
+      "last_batch": 468,
       "examples": 14976,
-      "mean_loss": 0.6451069444640852,
-      "accuracy": 0.8251201923076923
+      "mean_loss": 0.3690969979545952,
+      "accuracy": 0.8916933760683761
     },
     {
-      "first_batch": 118,
-      "last_batch": 234,
-      "examples": 14976,
-      "mean_loss": 0.3032532656556614,
-      "accuracy": 0.9141292735042735
+      "first_batch": 469,
+      "last_batch": 937,
+      "examples": 15008,
+      "mean_loss": 0.1993058397421537,
+      "accuracy": 0.9415644989339019
     },
     {
-      "first_batch": 235,
-      "last_batch": 351,
-      "examples": 14976,
-      "mean_loss": 0.24880764432990102,
-      "accuracy": 0.9296875
+      "first_batch": 938,
+      "last_batch": 1406,
+      "examples": 15008,
+      "mean_loss": 0.15755242360433389,
+      "accuracy": 0.9526918976545842
     },
     {
-      "first_batch": 352,
-      "last_batch": 469,
-      "examples": 15072,
-      "mean_loss": 0.20848644549701975,
-      "accuracy": 0.9386942675159236
+      "first_batch": 1407,
+      "last_batch": 1875,
+      "examples": 15008,
+      "mean_loss": 0.13484479196996374,
+      "accuracy": 0.9586886993603412
     }
   ],
   "test": {
-    "correct": 9451,
+    "correct": 9659,
     "count": 10000,
-    "accuracy": 0.9451,
-    "loss": 0.18743308572522635
-  }
+    "accuracy": 0.9659,
+    "loss": 0.11159096439867285
+  },
+  "target_accuracy": 0.95,
+  "passed": true
 }

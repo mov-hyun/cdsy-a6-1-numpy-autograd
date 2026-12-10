@@ -7,9 +7,11 @@
 | 기울기 검증 | 모든 레이어 상대 오차 < 1e-7 | 15개 항목·83개 좌표, 최대 L2 상대 오차 **1.416e-10** |
 | Zero 초기화 | 50 epoch 후 손실 감소 없음 | 최초와 50 epoch 모두 **0.693147**, 정확도 50% |
 | He 초기화 XOR | 100 epoch 안에 손실 < 0.1 또는 정확도 ≥ 95% | **21 epoch에 4/4 정답**, 65 epoch에 손실 < 0.1 |
-| MNIST | 1 epoch 정확도 ≥ 80% | 정식 테스트셋 **9,451 / 10,000 (94.51%)** |
+| MNIST | 1 epoch, 과제 원문 ≥ 80% · 사전평가 ≥ 95% | 정식 테스트셋 **9,659 / 10,000 (96.59%)** |
 
 [구현 계획](docs/superpowers/plans/2026-12-10-autograd.md) · [검증 로그](reports/gradient_check.txt) · [실험 보고서](reports/experiments.md) · [MNIST 실행 결과](reports/mnist.json)
+
+MNIST의 모델과 시드는 고정하고 [학습 분할 안에서 여섯 설정을 비교](reports/mnist_validation.json)했다. 검증 정확도 95.80%로 선택된 배치 32·학습률 0.002를 사용해 60,000장 전체를 정확히 한 번 학습했다. 최종 테스트 정확도는 기존 94.51%에서 **2.08%p** 올랐다.
 
 ## 설치와 실행
 
@@ -18,6 +20,7 @@ Python 3.10 이상을 권장한다. 결과를 기록한 환경은 Python 3.12.16
 ```bash
 git clone https://github.com/mov-hyun/cdsy-a6-1-numpy-autograd.git
 cd cdsy-a6-1-numpy-autograd
+# 검증 환경: Python 3.12.16, NumPy 2.5.5, Matplotlib 3.11.2
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
