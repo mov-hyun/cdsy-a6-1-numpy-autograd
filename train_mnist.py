@@ -19,16 +19,32 @@ def make_model(seed=42, dropout=0.):
                       Linear(128, 10, "he", rng))
 
 
-def train_epoch(model, optimizer, x, y, size, rng):
+def train_epoch(model, optimizer, x, y, size, rng, history=None):
+    if size < 1:
+        raise ValueError("배치 크기는 1 이상이어야 합니다.")
     model.train()
     total_loss = 0.
-    for xb, yb in batches(x, y, size, rng):
+    if history is not None:
+        n_batches = (len(y) + size - 1) // size
+        ends = {n_batches * k // 4 for k in range(1, 5)}
+        first, examples, correct, window_loss = 1, 0, 0, 0.
+    for step, (xb, yb) in enumerate(batches(x, y, size, rng), start=1):
         optimizer.zero_grad()
         logits = model(Tensor.constant(xb))
         loss = cross_entropy(logits, yb)
         loss.backward()
         optimizer.step()
-        total_loss += float(loss.data) * len(yb)
+        batch_loss = float(loss.data) * len(yb)
+        total_loss += batch_loss
+        if history is not None:
+            # logits와 loss는 현재 배치를 갱신하기 전 순전파에서 얻은 값이다.
+            window_loss += batch_loss
+            examples += len(yb)
+            correct += int(np.count_nonzero(logits.data.argmax(1) == yb))
+            if step in ends:
+                history.append({"first_batch": first, "last_batch": step, "examples": examples,
+                                "mean_loss": window_loss / examples, "accuracy": correct / examples})
+                first, examples, correct, window_loss = step + 1, 0, 0, 0.
     return total_loss / len(y)
 
 
@@ -52,13 +68,15 @@ def main():
     x, y = load_split(args.data_dir, "train")
     model = make_model(args.seed)
     optimizer = Adam(model.parameters(), lr=.001)
-    loss = train_epoch(model, optimizer, x, y, 128, np.random.default_rng(args.seed + 1))
+    history = []
+    loss = train_epoch(model, optimizer, x, y, 128, np.random.default_rng(args.seed + 1), history)
     xt, yt = load_split(args.data_dir, "t10k")
     test = evaluate(model, xt, yt)
     report = {"dataset": "MNIST IDX, original train/t10k splits", "python": platform.python_version(),
               "numpy": np.__version__, "seed": args.seed, "epochs": 1, "train_count": len(y),
               "architecture": [784, 128, 10], "batch_size": 128, "learning_rate": .001,
-              "optimizer": "Adam", "initialization": "he", "mean_training_loss": loss, "test": test}
+              "optimizer": "Adam", "initialization": "he", "mean_training_loss": loss,
+              "training_windows": history, "test": test}
     encoded = json.dumps(report, indent=2)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(encoded + "\n", encoding="utf-8")

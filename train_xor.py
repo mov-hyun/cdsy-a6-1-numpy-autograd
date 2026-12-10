@@ -1,13 +1,14 @@
 """XOR 네 점에 대해 초기화 방식만 바꾼 학습 곡선을 저장한다."""
 import argparse
 import csv
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from core import Tensor
-from nn import Linear, ReLU, Sequential, cross_entropy
+from nn import Linear, ReLU, cross_entropy
 from optim import Adam
 
 
@@ -18,18 +19,28 @@ class Point:
     accuracy: float
 
 
-def run_xor(init, seed=42, epochs=100):
-    x = Tensor.constant([[0, 0], [0, 1], [1, 0], [1, 1]])
+XOR_INPUTS = [[0, 0], [0, 1], [1, 0], [1, 1]]
+
+
+def run_xor(init, seed=42, epochs=100, snapshots=None):
+    x = Tensor.constant(XOR_INPUTS)
     labels = np.array([0, 1, 1, 0])
     rng = np.random.default_rng(seed)
-    model = Sequential(Linear(2, 16, init, rng), ReLU(), Linear(16, 2, init, rng))
-    opt = Adam(model.parameters(), lr=.03)
+    hidden_layer, activation = Linear(2, 16, init, rng), ReLU()
+    output_layer = Linear(16, 2, init, rng)
+    opt = Adam(hidden_layer.parameters() + output_layer.parameters(), lr=.03)
     curve = []
     for epoch in range(epochs + 1):
-        logits = model(x)
+        hidden = activation(hidden_layer(x))
+        logits = output_layer(hidden)
         loss = cross_entropy(logits, labels)
         accuracy = np.mean(logits.data.argmax(1) == labels)
         curve.append(Point(epoch, float(loss.data), float(accuracy)))
+        if snapshots is not None and epoch in (0, 50):
+            snapshots.append({"epoch": epoch, "loss": float(loss.data),
+                              "hidden_outputs": hidden.data.tolist(),
+                              "hidden_weights": hidden_layer.weight.data.tolist(),
+                              "output_weights": output_layer.weight.data.tolist()})
         if epoch < epochs:
             opt.zero_grad()
             loss.backward()
@@ -68,8 +79,13 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("."))
     args = parser.parse_args()
-    curves = {k: run_xor(k, args.seed) for k in ("zero", "random", "he")}
+    snapshots = []
+    curves = {k: run_xor(k, args.seed, snapshots=snapshots if k == "zero" else None)
+              for k in ("zero", "random", "he")}
     write_artifacts(curves, args.output)
+    record = {"init": "zero", "seed": args.seed, "inputs": XOR_INPUTS, "snapshots": snapshots}
+    (args.output / "reports/xor_zero_snapshots.json").write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"XOR | 2-16-2 ReLU | Adam lr=0.03 | full batch=4 | seed={args.seed}")
     print("init      epoch     loss    accuracy")
     for init, curve in curves.items():

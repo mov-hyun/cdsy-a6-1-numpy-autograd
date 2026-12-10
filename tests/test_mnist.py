@@ -14,6 +14,28 @@ from train_mnist import evaluate, train_epoch
 
 
 class IdxTests(unittest.TestCase):
+    def test_progress_rejects_invalid_batch_size(self):
+        model = Sequential(Linear(2, 2, "zero"))
+        with self.assertRaises(ValueError):
+            train_epoch(model, SGD(model.parameters()), np.zeros((1, 2)), np.array([0]),
+                        0, np.random.default_rng(7), history=[])
+
+    def test_progress_covers_every_training_example_without_changing_updates(self):
+        x = np.arange(26, dtype=np.uint8).reshape(13, 2)
+        y = np.arange(13) % 2
+        model = Sequential(Linear(2, 2, "zero"))
+        control = Sequential(Linear(2, 2, "zero"))
+        history = []
+        loss = train_epoch(model, SGD(model.parameters()), x, y, 2, np.random.default_rng(7),
+                           history=history)
+        reference = train_epoch(control, SGD(control.parameters()), x, y, 2, np.random.default_rng(7))
+        self.assertEqual(loss, reference)
+        assert_allclose(model.parameters()[0].data, control.parameters()[0].data)
+        self.assertEqual([(r["first_batch"], r["last_batch"]) for r in history],
+                         [(1, 1), (2, 3), (4, 5), (6, 7)])
+        self.assertEqual([r["examples"] for r in history], [2, 4, 4, 3])
+        self.assertAlmostEqual(sum(r["examples"] * r["mean_loss"] for r in history) / len(y), loss)
+
     def test_big_endian_ubyte_images_and_labels(self):
         img = struct.pack(">4I", 2051, 2, 1, 2) + bytes([0, 255, 42, 8])
         lbl = struct.pack(">2I", 2049, 2) + bytes([1, 8])

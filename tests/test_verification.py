@@ -8,6 +8,21 @@ from gradient_check import check_gradient, run_checks
 
 
 class GradientTests(unittest.TestCase):
+    def test_coordinate_checker_needs_two_forwards_per_coordinate_plus_reference(self):
+        x = Tensor([1., 2., 3.])
+        calls = []
+        def objective():
+            calls.append(x.data.copy())
+            return (x*x).sum()
+        check_gradient("calls", objective, x)
+        self.assertEqual(len(calls), 1 + 2 * x.data.size)
+        assert_allclose(calls[0], x.data)
+        for i in range(x.data.size):
+            delta = np.zeros_like(x.data)
+            delta[i] = 1e-5
+            assert_allclose(calls[1 + 2*i] - x.data, delta)
+            assert_allclose(calls[2 + 2*i] - x.data, -delta)
+
     def test_central_difference_restores_inputs(self):
         x = Tensor([2., -3.])
         r = check_gradient("square", lambda: (x * x).sum(), x)

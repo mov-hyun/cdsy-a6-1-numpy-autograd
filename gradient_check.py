@@ -1,5 +1,8 @@
 """동일 입력의 중앙차분과 역전파를 모든 좌표에서 비교한다."""
 from dataclasses import dataclass
+from datetime import datetime
+import platform
+from time import perf_counter
 
 import numpy as np
 
@@ -85,7 +88,12 @@ def run_checks():
 
 
 def main():
+    print(f"Started={datetime.now().astimezone().isoformat(timespec='seconds')} | "
+          f"Python={platform.python_version()} NumPy={np.__version__} {platform.system()} {platform.machine()}")
+    print("Command: python gradient_check.py")
+    start = perf_counter()
     results = run_checks()
+    elapsed = perf_counter() - start
     print(f"Central difference epsilon={EPSILON:g} | tensor L2 relative error < {TOLERANCE:g}")
     for r in results:
         status = "PASS" if r.relative_error < TOLERANCE else "FAIL"
@@ -93,6 +101,7 @@ def main():
               f"analytic={r.analytic:+.10e} numerical={r.numerical:+.10e} max_abs={r.max_abs:.3e} rel_L2={r.relative_error:.3e}")
     worst = max(r.relative_error for r in results)
     print(f"Cases={len(results)} coordinates={sum(r.count for r in results)} maximum={worst:.3e}")
+    print(f"Gradient checks elapsed: {elapsed:.6f} s (excluding interpreter startup and log output)")
     return int(not worst < TOLERANCE)
 
 
