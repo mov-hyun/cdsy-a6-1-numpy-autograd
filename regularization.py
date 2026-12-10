@@ -5,16 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
-from mnist_data import load_split
+from mnist_data import load_split, split_indices
 from optim import Adam
 from train_mnist import evaluate, make_model, train_epoch
-
-
-def split_indices(total, train_count, validation_count, seed):
-    if min(train_count, validation_count) < 1 or train_count + validation_count > total:
-        raise ValueError("분리할 표본 수를 확인하세요.")
-    idx = np.random.default_rng(seed).permutation(total)
-    return idx[:train_count], idx[train_count:train_count + validation_count]
 
 
 def compare(x, y, xv, yv, epochs=40, seed=42):

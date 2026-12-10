@@ -81,3 +81,10 @@ def batches(x, y, size, rng=None):
     for start in range(0, len(y), size):
         i = order[start:start + size]
         yield x[i].astype(np.float64) / 255, y[i]
+
+
+def split_indices(total, train_count, validation_count, seed):
+    if min(train_count, validation_count) < 1 or train_count + validation_count > total:
+        raise ValueError("분리할 표본 수를 확인하세요.")
+    idx = np.random.default_rng(seed).permutation(total)
+    return idx[:train_count], idx[train_count:train_count + validation_count]

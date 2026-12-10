@@ -1,0 +1,67 @@
+{
+  "source_split": "train",
+  "train_count": 54000,
+  "validation_count": 6000,
+  "split_seed": 136002,
+  "model_seed": 42,
+  "epochs_per_candidate": 1,
+  "selection_rule": "highest validation correct count, then lowest validation loss",
+  "candidates": [
+    {
+      "batch_size": 128,
+      "learning_rate": 0.001,
+      "correct": 5663,
+      "count": 6000,
+      "accuracy": 0.9438333333333333,
+      "loss": 0.203208723882242
+    },
+    {
+      "batch_size": 128,
+      "learning_rate": 0.002,
+      "correct": 5729,
+      "count": 6000,
+      "accuracy": 0.9548333333333333,
+      "loss": 0.15586737166406658
+    },
+    {
+      "batch_size": 64,
+      "learning_rate": 0.001,
+      "correct": 5681,
+      "count": 6000,
+      "accuracy": 0.9468333333333333,
+      "loss": 0.18377965409821345
+    },
+    {
+      "batch_size": 64,
+      "learning_rate": 0.002,
+      "correct": 5738,
+      "count": 6000,
+      "accuracy": 0.9563333333333334,
+      "loss": 0.1464970630893227
+    },
+    {
+      "batch_size": 32,
+      "learning_rate": 0.001,
+      "correct": 5718,
+      "count": 6000,
+      "accuracy": 0.953,
+      "loss": 0.15894890522073385
+    },
+    {
+      "batch_size": 32,
+      "learning_rate": 0.002,
+      "correct": 5748,
+      "count": 6000,
+      "accuracy": 0.958,
+      "loss": 0.1379061948610118
+    }
+  ],
+  "selected": {
+    "batch_size": 32,
+    "learning_rate": 0.002,
+    "correct": 5748,
+    "count": 6000,
+    "accuracy": 0.958,
+    "loss": 0.1379061948610118
+  }
+}
