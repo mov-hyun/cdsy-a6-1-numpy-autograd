@@ -1,0 +1,24 @@
+{
+  "dataset": "MNIST IDX, original train/t10k splits",
+  "python": "3.12.16",
+  "numpy": "2.5.5",
+  "seed": 42,
+  "epochs": 1,
+  "train_count": 60000,
+  "architecture": [
+    784,
+    128,
+    10
+  ],
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "optimizer": "Adam",
+  "initialization": "he",
+  "mean_training_loss": 0.3511848915794834,
+  "test": {
+    "correct": 9451,
+    "count": 10000,
+    "accuracy": 0.9451,
+    "loss": 0.18743308572522635
+  }
+}

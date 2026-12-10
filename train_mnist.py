@@ -1,0 +1,70 @@
+"""정식 MNIST 학습 60,000장으로 한 epoch 학습한 뒤 테스트 10,000장을 평가한다."""
+import argparse
+import json
+import platform
+from pathlib import Path
+
+import numpy as np
+
+from core import Tensor
+from mnist_data import batches, load_split
+from nn import Dropout, Linear, ReLU, Sequential, cross_entropy
+from optim import Adam
+
+
+def make_model(seed=42, dropout=0.):
+    rng = np.random.default_rng(seed)
+    return Sequential(Linear(784, 128, "he", rng), ReLU(),
+                      Dropout(dropout, np.random.default_rng(seed + 2)),
+                      Linear(128, 10, "he", rng))
+
+
+def train_epoch(model, optimizer, x, y, size, rng):
+    model.train()
+    total_loss = 0.
+    for xb, yb in batches(x, y, size, rng):
+        optimizer.zero_grad()
+        logits = model(Tensor.constant(xb))
+        loss = cross_entropy(logits, yb)
+        loss.backward()
+        optimizer.step()
+        total_loss += float(loss.data) * len(yb)
+    return total_loss / len(y)
+
+
+def evaluate(model, x, y, size=256):
+    model.eval()
+    correct, total_loss = 0, 0.
+    for xb, yb in batches(x, y, size):
+        logits = model(Tensor.constant(xb))
+        correct += int(np.count_nonzero(logits.data.argmax(1) == yb))
+        total_loss += float(cross_entropy(logits, yb).data) * len(yb)
+    return {"correct": correct, "count": len(y), "accuracy": correct / len(y),
+            "loss": total_loss / len(y)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=Path("data/mnist"))
+    parser.add_argument("--output", type=Path, default=Path("reports/mnist.json"))
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+    x, y = load_split(args.data_dir, "train")
+    model = make_model(args.seed)
+    optimizer = Adam(model.parameters(), lr=.001)
+    loss = train_epoch(model, optimizer, x, y, 128, np.random.default_rng(args.seed + 1))
+    xt, yt = load_split(args.data_dir, "t10k")
+    test = evaluate(model, xt, yt)
+    report = {"dataset": "MNIST IDX, original train/t10k splits", "python": platform.python_version(),
+              "numpy": np.__version__, "seed": args.seed, "epochs": 1, "train_count": len(y),
+              "architecture": [784, 128, 10], "batch_size": 128, "learning_rate": .001,
+              "optimizer": "Adam", "initialization": "he", "mean_training_loss": loss, "test": test}
+    encoded = json.dumps(report, indent=2)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(encoded + "\n", encoding="utf-8")
+    print(encoded)
+    return int(test["accuracy"] < .80)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
