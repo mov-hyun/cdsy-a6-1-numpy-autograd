@@ -25,6 +25,9 @@ class SGD:
 
 
 class Adam(SGD):
+    """m은 기울기의 이동평균으로 갱신 방향을 정하고, v는 제곱 기울기의 이동평균을 추적한다.
+    초기 편향을 보정한 뒤 √v_hat로 나눠 기울기가 큰 좌표의 갱신 폭을 조절한다.
+    """
     def __init__(self, params, lr=.001, betas=(.9, .999), eps=1e-8, weight_decay=0.):
         super().__init__(params, lr, weight_decay)
         self.b1, self.b2 = betas

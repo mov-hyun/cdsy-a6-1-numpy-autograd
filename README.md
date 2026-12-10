@@ -24,12 +24,18 @@ python -m pip install -r requirements.txt
 
 python -m unittest discover -v  # 네트워크 없이 단위·통합 테스트 실행
 python gradient_check.py       # 중앙차분 검증, 기준 초과 시 종료 코드 1
-python train_xor.py            # 3종 초기화 비교, CSV 및 PNG 저장
-python train_mnist.py          # MNIST 다운로드, 1 epoch 학습, 테스트 정확도와 JSON 출력
+python train_xor.py --seed 42  # 3종 초기화 비교, CSV 및 PNG 저장
+python train_mnist.py --seed 42  # MNIST 1 epoch 학습, 테스트 정확도와 JSON 출력
 python regularization.py       # 선택 과제. 4가지 정규화 조건의 CSV 저장
 ```
 
 MNIST는 첫 실행에 [공개 미러](https://ossci-datasets.s3.amazonaws.com/mnist/train-images-idx3-ubyte.gz)에서 gzip 파일 4개를 받는다. 개별 파일의 MD5를 [공개 목록](https://github.com/pytorch/vision/blob/main/torchvision/datasets/mnist.py)과 대조한다. 오프라인에서는 같은 파일을 `data/mnist/`에 넣거나 `--data-dir`로 지정한다. 테스트용 손글씨 대체 데이터, 학습 프레임워크, 외부 데이터 로더는 사용하지 않는다.
+
+## 수치미분을 검증에만 쓰는 이유
+
+중앙차분은 역전파 수식 없이 입력을 조금 바꿔 손실의 기울기를 근사한다. 매끄러운 지점에서는 정확도가 높아 직접 구현한 미분을 점검하기 좋다. 하지만 파라미터가 P개이면 한 배치의 전체 기울기를 구하는 데 순전파를 **2P회** 반복해야 한다. 이 레포의 MNIST 모델은 파라미터가 101,770개이므로 **한 배치에 203,540회**다. 역전파는 같은 배치에서 순전파 1회와 역전파 1회로 모든 기울기를 계산한다. 이 계산비용 때문에 전체 모델을 수치미분으로 학습시키는 일은 실용적이지 않다.
+
+새 연산이나 레이어의 미분 코드를 바꿨을 때는 단위 테스트 뒤, 긴 학습을 시작하기 전에 `python gradient_check.py`를 실행한다. 작은 입력에서 수치 기울기와의 오차를 확인하고, 실제 학습에서는 `loss.backward()`를 쓴다. [보고서에서 근사 오차와 계산 횟수 확인하기](reports/experiments.md#수치미분의-정확성과-계산비용)
 
 ## 모듈 구조
 
@@ -58,6 +64,15 @@ print(loss.data, x.grad, b.grad)  # 15.0, [4. 6.], 2.0
 
 각 연산은 부모 텐서와 국소 미분 함수 `_backward`를 기록한다. 최종 손실에서 시작해 출력을 먼저 방문하는 순서로 역전파하면, 각 노드는 모든 자식의 기여를 받은 뒤 연쇄 법칙을 적용한다. 잎 텐서의 기울기는 누적된다. 매 학습 스텝마다 `zero_grad()`로 비우고 `backward()`가 끝난 다음 파라미터를 갱신한다. 순전파와 역전파 사이에 입력이나 파라미터의 `data`를 직접 바꾸지 않는다.
 
+| Tensor 속성 | 위 예제에서 하는 일 |
+| --- | --- |
+| `data` | `x`의 실제 값인 `[2., 3.]`을 보관한다. |
+| `grad` | 손실을 각 원소로 미분한 값을 보관한다. 첫 역전파 뒤 `x.grad`는 `[4., 6.]`이다. |
+| `_parents` | 연산의 입력을 가리킨다. `x * x`는 두 입력 모두 같은 `x`를 가리킨다. |
+| `_backward` | 출력에서 받은 기울기로 각 입력에 돌아갈 기여를 계산한다. 잎 텐서에는 이 함수가 없다. |
+
+위 예제에서 값을 갱신하거나 기울기를 비우지 않고 `loss.backward()`를 한 번 더 부르면 `x.grad`는 `[8., 12.]`가 된다. 따라서 미니배치 사이에 `optimizer.zero_grad()`를 생략하면 이전 배치의 기울기까지 다음 갱신에 들어간다.
+
 ```python
 import numpy as np
 from core import Tensor
@@ -82,6 +97,8 @@ Linear의 초기화 옵션은 `zero`, `random`, `he`, `xavier`다. 편향은 모
 ## 실험 결과와 자가 점검
 
 ![Zero, Random, He 초기화의 XOR 손실 변화](figures/xor_initialization.png)
+
+*시드 42, 초기화 방식별 1회 실행. 각 점은 XOR 입력 네 개의 평균 손실이다. 시드 간 분산과 통계적 유의성은 추정하지 않았다.*
 
 같은 네 점에서 Random과 He 모두 100% 정확도에 도달했다. 100 epoch의 평균 손실은 Random 0.101155, He 0.033837이었다. Zero는 네 점에 같은 확률을 출력했다. 서로 다른 초기화가 학습 속도에 어떤 차이를 냈는지와 비교의 한계는 [실험 보고서](reports/experiments.md)에 정리했다.
 

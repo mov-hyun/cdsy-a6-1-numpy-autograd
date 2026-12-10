@@ -3,7 +3,9 @@ import numpy as np
 
 
 def sum_to_shape(grad, shape):
-    """순전파에서 복제된 축의 기여를 원래 입력 한 칸에 합산한다."""
+    """복제된 축을 합산한다. 예를 들어 (4, 3) → (3,)은 배치 축을 더하고,
+    (4, 3) → (4, 1)은 특성 축을 더하되 길이 1인 축을 보존한다.
+    """
     while grad.ndim > len(shape):
         grad = grad.sum(axis=0)
     for axis, size in enumerate(shape):
@@ -41,6 +43,7 @@ def backward(root, seed=None):
     root._accumulate(seed)
     for node in reversed(order):
         if node._parents:
+            # 연쇄 법칙으로 상류 기울기를 각 입력에 전파하고, 공유 입력의 경로별 기여를 더한다.
             for parent, contribution in zip(node._parents, node._backward(node.grad)):
                 if parent.requires_grad:
                     parent._accumulate(sum_to_shape(contribution, parent.data.shape))
