@@ -34,6 +34,19 @@ python regularization.py       # 선택 과제. 4가지 정규화 조건의 CSV 
 
 MNIST는 첫 실행에 [공개 미러](https://ossci-datasets.s3.amazonaws.com/mnist/train-images-idx3-ubyte.gz)에서 gzip 파일 4개를 받는다. 개별 파일의 MD5를 [공개 목록](https://github.com/pytorch/vision/blob/main/torchvision/datasets/mnist.py)과 대조한다. 오프라인에서는 같은 파일을 `data/mnist/`에 넣거나 `--data-dir`로 지정한다. 테스트용 손글씨 대체 데이터, 학습 프레임워크, 외부 데이터 로더는 사용하지 않는다.
 
+### 결과 파일 다시 만들기
+
+| 재현 명령 | 확인할 파일 |
+| --- | --- |
+| `python gradient_check.py > reports/gradient_check.txt` | [레이어별 기울기 오차와 재현 방법](reports/gradient_check.txt) |
+| `python train_xor.py --seed 42 > reports/xor.txt` | [손실 곡선](figures/xor_initialization.png)과 [Zero 내부 상태](reports/xor_zero_snapshots.json). epoch 0과 50의 가중치·은닉 출력을 비교한다. |
+| `python xor_seeds.py` | [시드 0~9에서 세 초기화의 100 epoch 결과](reports/xor_seeds.csv) |
+| `python select_mnist.py` | [학습 분할 안에서 비교한 여섯 후보](reports/mnist_validation.json) |
+| `python train_mnist.py --seed 42` | [공식 테스트 정확도와 기준 충족 여부](reports/mnist.json). 95% 미만이면 종료 코드 1을 반환한다. |
+| `python regularization.py` | [정규화 유무에 따른 학습·검증 정확도](reports/regularization.csv) |
+
+원본 데이터를 받은 뒤 `MNIST_DATA_DIR="$PWD/data/mnist" python -m unittest discover -v`를 실행하면 실제 MNIST 1 epoch 학습을 포함해 검사한다.
+
 ## 수치미분을 검증에만 쓰는 이유
 
 중앙차분은 역전파 수식 없이 입력을 조금 바꿔 손실의 기울기를 근사한다. 매끄러운 지점에서는 정확도가 높아 직접 구현한 미분을 점검하기 좋다. 하지만 파라미터가 P개이면 한 배치의 전체 기울기를 구하는 데 순전파를 **2P회** 반복해야 한다. 이 레포의 MNIST 모델은 파라미터가 101,770개이므로 **한 배치에 203,540회**다. 역전파는 같은 배치에서 순전파 1회와 역전파 1회로 모든 기울기를 계산한다. 이 계산비용 때문에 전체 모델을 수치미분으로 학습시키는 일은 실용적이지 않다.
@@ -74,6 +87,8 @@ print(loss.data, x.grad, b.grad)  # 15.0, [4. 6.], 2.0
 | `_parents` | 연산의 입력을 가리킨다. `x * x`는 두 입력 모두 같은 `x`를 가리킨다. |
 | `_backward` | 출력에서 받은 기울기로 각 입력에 돌아갈 기여를 계산한다. 잎 텐서에는 이 함수가 없다. |
 
+연산별 국소 미분 코드는 [덧셈·부호·뺄셈](core/tensor.py#L38-L51), [곱셈·나눗셈](core/tensor.py#L53-L66), [행렬곱](core/tensor.py#L68-L85), [합계](core/tensor.py#L90-L95)에서 확인할 수 있다. 가령 행렬곱의 역전파를 수정했다면 `python -m unittest tests.test_core`로 벡터·배치 모양을 먼저 검사하고, `python gradient_check.py`로 Linear 입력과 가중치의 미분을 확인한다. 두 검사를 통과한 뒤 XOR와 MNIST를 학습시킨다.
+
 위 예제에서 값을 갱신하거나 기울기를 비우지 않고 `loss.backward()`를 한 번 더 부르면 `x.grad`는 `[8., 12.]`가 된다. 따라서 미니배치 사이에 `optimizer.zero_grad()`를 생략하면 이전 배치의 기울기까지 다음 갱신에 들어간다.
 
 ```python
@@ -95,13 +110,13 @@ probabilities = Softmax()(model.eval()(x)).data
 print(probabilities.round(3))
 ```
 
-Linear의 초기화 옵션은 `zero`, `random`, `he`, `xavier`다. 편향은 모두 0이다. 가중치는 각각 0, 표준정규분포, 표준편차 √(2/n_in)인 정규분포, 표준편차 √(2/(n_in + n_out))인 정규분포를 쓴다. 층을 거듭할 때 가중치 스케일이 지나치게 작거나 크면 신호와 기울기가 줄거나 커질 수 있다. He는 ReLU가 음수 입력을 차단하는 효과를 고려한다. 이 실험에서는 손실과 정확도를 측정했다.
+Linear의 초기화 옵션은 `zero`, `random`, `he`, `xavier`다. 편향은 모두 0이다. 가중치는 각각 0, 표준정규분포, 표준편차 √(2/n_in)인 정규분포, 표준편차 √(2/(n_in + n_out))인 정규분포를 쓴다. 층을 거듭할 때 가중치 스케일이 지나치게 작거나 크면 신호와 기울기가 줄거나 커질 수 있다. 초깃값 z가 0에 대칭이면 E[ReLU(z)²] = E[z²]/2다. 독립인 가중치의 분산을 2/n_in으로 두면 다음 층의 합에서 이 절반이 보상되어 신호의 2차 모멘트가 대략 유지된다. 이 실험에서는 손실과 정확도를 측정했다.
 
 ## 실험 결과와 자가 점검
 
 ![Zero, Random, He 초기화의 XOR 손실 변화](figures/xor_initialization.png)
 
-*시드 42, 초기화 방식별 1회 실행. 각 점은 XOR 입력 네 개의 평균 손실이다. 시드 간 분산과 통계적 유의성은 추정하지 않았다.*
+*그림은 시드 42에서 얻은 곡선이다. 각 점은 XOR 입력 네 개의 평균 손실이다. 별도로 [시드 0~9의 반복 결과](reports/xor_seeds.csv)를 집계한 100 epoch 손실(평균 ± 표본 표준편차)은 Random 0.011825 ± 0.009180, He 0.006369 ± 0.005192였다.*
 
 같은 네 점에서 Random과 He 모두 100% 정확도에 도달했다. 100 epoch의 평균 손실은 Random 0.101155, He 0.033837이었다. Zero는 네 점에 같은 확률을 출력했다. 서로 다른 초기화가 학습 속도에 어떤 차이를 냈는지와 비교의 한계는 [실험 보고서](reports/experiments.md)에 정리했다.
 

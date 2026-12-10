@@ -91,6 +91,8 @@ def main():
     print(f"Started={datetime.now().astimezone().isoformat(timespec='seconds')} | "
           f"Python={platform.python_version()} NumPy={np.__version__} {platform.system()} {platform.machine()}")
     print("Command: python gradient_check.py")
+    print("Deterministic inputs: gradient_check.py (run_checks). Minimal wrong-derivative example: "
+          "python -m unittest tests.test_verification.GradientTests.test_rejects_a_wrong_local_derivative")
     start = perf_counter()
     results = run_checks()
     elapsed = perf_counter() - start

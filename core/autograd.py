@@ -5,6 +5,7 @@ import numpy as np
 def sum_to_shape(grad, shape):
     """복제된 축을 합산한다. 예를 들어 (4, 3) → (3,)은 배치 축을 더하고,
     (4, 3) → (4, 1)은 특성 축을 더하되 길이 1인 축을 보존한다.
+    (2, 4, 3) → (1, 3)에서는 먼저 앞쪽 길이 2 축, 이어서 길이 4 축을 합산한다.
     """
     while grad.ndim > len(shape):
         grad = grad.sum(axis=0)
