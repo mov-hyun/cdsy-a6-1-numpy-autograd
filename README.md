@@ -1,5 +1,93 @@
 # cdsy-a6-1-numpy-autograd
 
-Codyssey A6-1 딥러닝 과제. NumPy로 자동 미분 엔진을 만들고, 수치 미분·XOR·MNIST로 구현을 검증한다.
+**NumPy로 만든 자동 미분 엔진은 올바른 기울기를 계산하고, 실제 분류 모델을 학습시킬 수 있을까?** Codyssey A6-1에서는 역전파를 중앙차분으로 검증한 뒤 XOR와 MNIST에 같은 엔진을 적용했다.
 
-[단계별 구현 계획과 합격 기준](docs/superpowers/plans/2026-12-10-autograd.md)
+| 검증 항목 | 과제 기준 | 측정 결과 |
+| --- | --- | --- |
+| 기울기 검증 | 모든 레이어 상대 오차 < 1e-7 | 15개 항목·83개 좌표, 최대 L2 상대 오차 **1.416e-10** |
+| Zero 초기화 | 50 epoch 후 손실 감소 없음 | 최초와 50 epoch 모두 **0.693147**, 정확도 50% |
+| He 초기화 XOR | 100 epoch 안에 손실 < 0.1 또는 정확도 ≥ 95% | **21 epoch에 4/4 정답**, 65 epoch에 손실 < 0.1 |
+| MNIST | 1 epoch 정확도 ≥ 80% | 정식 테스트셋 **9,451 / 10,000 (94.51%)** |
+
+[구현 계획](docs/superpowers/plans/2026-12-10-autograd.md) · [검증 로그](reports/gradient_check.txt) · [실험 보고서](reports/experiments.md) · [MNIST 실행 결과](reports/mnist.json)
+
+## 설치와 실행
+
+Python 3.10 이상을 권장한다. 결과를 기록한 환경은 Python 3.12.16, NumPy 2.5.5, Matplotlib 3.11.2이다. 프레임워크와 학습에는 NumPy를 쓰며 Matplotlib은 그림을 그릴 때만 불러온다.
+
+```bash
+git clone https://github.com/mov-hyun/cdsy-a6-1-numpy-autograd.git
+cd cdsy-a6-1-numpy-autograd
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+
+python -m unittest discover -v  # 네트워크 없이 단위·통합 테스트 실행
+python gradient_check.py       # 중앙차분 검증, 기준 초과 시 종료 코드 1
+python train_xor.py            # 3종 초기화 비교, CSV 및 PNG 저장
+python train_mnist.py          # MNIST 다운로드, 1 epoch 학습, 테스트 정확도와 JSON 출력
+python regularization.py       # 선택 과제. 4가지 정규화 조건의 CSV 저장
+```
+
+MNIST는 첫 실행에 [공개 미러](https://ossci-datasets.s3.amazonaws.com/mnist/train-images-idx3-ubyte.gz)에서 gzip 파일 4개를 받는다. 개별 파일의 MD5를 [공개 목록](https://github.com/pytorch/vision/blob/main/torchvision/datasets/mnist.py)과 대조한다. 오프라인에서는 같은 파일을 `data/mnist/`에 넣거나 `--data-dir`로 지정한다. 테스트용 손글씨 대체 데이터, 학습 프레임워크, 외부 데이터 로더는 사용하지 않는다.
+
+## 모듈 구조
+
+| 위치 | 역할과 의존 관계 |
+| --- | --- |
+| [core/tensor.py](core/tensor.py), [core/autograd.py](core/autograd.py) | Tensor의 사칙연산·행렬곱·합계, 동적 계산 그래프, 역위상 순회, 브로드캐스팅 역전파 |
+| [nn/layers.py](nn/layers.py), [nn/losses.py](nn/losses.py) | core를 사용해 Linear, 활성화 함수, Dropout, Sequential, 평균 교차 엔트로피 구현 |
+| [optim/optimizers.py](optim/optimizers.py) | Tensor의 data와 grad를 받아 SGD·Adam으로 갱신. L2 가중치 감쇠 지원 |
+| [gradient_check.py](gradient_check.py) | 입력·파라미터 각 좌표를 ±1e-5만큼 바꿔 수치 기울기와 비교 |
+| [mnist_data.py](mnist_data.py) | gzip 해제, 빅엔디언 IDX 헤더 검사, NumPy 배열 변환, 셔플·미니배치 생성 |
+| [train_xor.py](train_xor.py), [train_mnist.py](train_mnist.py), [regularization.py](regularization.py) | 두 학습 문제와 정규화 실험을 같은 공개 모듈로 실행 |
+
+## 사용 예시
+
+같은 텐서가 연산에 두 번 쓰이면 두 경로에서 돌아온 기울기를 더한다. 아래 예제에서 편향 하나는 두 출력에 쓰이므로 편향의 기울기는 2다.
+
+```python
+from core import Tensor
+
+x = Tensor([2., 3.])
+b = Tensor(1.)
+loss = (x * x + b).sum()
+loss.backward()
+print(loss.data, x.grad, b.grad)  # 15.0, [4. 6.], 2.0
+```
+
+각 연산은 부모 텐서와 국소 미분 함수 `_backward`를 기록한다. 최종 손실에서 시작해 출력을 먼저 방문하는 순서로 역전파하면, 각 노드는 모든 자식의 기여를 받은 뒤 연쇄 법칙을 적용한다. 잎 텐서의 기울기는 누적된다. 매 학습 스텝마다 `zero_grad()`로 비우고 `backward()`가 끝난 다음 파라미터를 갱신한다. 순전파와 역전파 사이에 입력이나 파라미터의 `data`를 직접 바꾸지 않는다.
+
+```python
+import numpy as np
+from core import Tensor
+from nn import Linear, ReLU, Sequential, Softmax, cross_entropy
+from optim import Adam
+
+rng = np.random.default_rng(42)
+model = Sequential(Linear(2, 8, "he", rng), ReLU(), Linear(8, 2, "he", rng))
+optimizer = Adam(model.parameters(), lr=0.01)
+x = Tensor.constant([[0, 1], [1, 1]])
+y = np.array([1, 0])
+optimizer.zero_grad()
+loss = cross_entropy(model(x), y)  # 정규화 전 점수(logits)를 받는다.
+loss.backward()
+optimizer.step()
+probabilities = Softmax()(model.eval()(x)).data
+print(probabilities.round(3))
+```
+
+Linear의 초기화 옵션은 `zero`, `random`, `he`, `xavier`다. 편향은 모두 0이다. 가중치는 각각 0, 표준정규분포, 표준편차 √(2/n_in)인 정규분포, 표준편차 √(2/(n_in + n_out))인 정규분포를 쓴다. 층을 거듭할 때 가중치 스케일이 지나치게 작거나 크면 신호와 기울기가 줄거나 커질 수 있다. He는 ReLU가 음수 입력을 차단하는 효과를 고려한다. 이 실험에서는 손실과 정확도를 측정했다.
+
+## 실험 결과와 자가 점검
+
+![Zero, Random, He 초기화의 XOR 손실 변화](figures/xor_initialization.png)
+
+같은 네 점에서 Random과 He 모두 100% 정확도에 도달했다. 100 epoch의 평균 손실은 Random 0.101155, He 0.033837이었다. Zero는 네 점에 같은 확률을 출력했다. 서로 다른 초기화가 학습 속도에 어떤 차이를 냈는지와 비교의 한계는 [실험 보고서](reports/experiments.md)에 정리했다.
+
+- [x] 레이어별 역전파와 수치 미분을 비교하고 [최대 상대 오차](reports/gradient_check.txt)를 확인했다.
+- [x] Zero 학습 실패와 He XOR 성공을 같은 설정에서 재현했다.
+- [x] [초기화 비교 그래프](figures/xor_initialization.png)와 [epoch별 원자료](reports/xor_history.csv)를 저장했다.
+- [x] 모듈 구조, 설치 명령, 실행 순서, 사용 예시를 기록했다.
+- [x] MNIST 1 epoch 학습 후 [정식 테스트셋 정확도](reports/mnist.json)를 기록했다.
+- [x] 선택 과제인 Tanh·LeakyReLU·ELU의 역전파, inverted Dropout의 학습·평가 구분, SGD·Adam의 L2 및 [정규화 비교](reports/regularization.csv)를 검증했다.
